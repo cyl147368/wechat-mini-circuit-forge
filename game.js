@@ -2,6 +2,8 @@
 
 var Logic = require("./js/logic");
 var CloudState = require("./js/cloud-state");
+var CloudConfig = require("./js/cloud-config");
+var SessionUI = require("./js/session-ui");
 
 var GAME_ID = "wechat-mini-circuit-forge";
 var STORAGE_KEY = "wechat-mini-circuit-forge-state-v1";
@@ -231,12 +233,13 @@ function drawSolved(ctx, state, layout) {
   text(ctx, "Score " + state.score + " / Moves " + state.moves, layout.width / 2, y + 64, { size: 14, weight: "800", align: "center", color: "#115E59", maxWidth: w - 24 });
 }
 
-function render(ctx, state, layout) {
+function render(ctx, state, layout, cloudStatus) {
   drawBackground(ctx, layout);
   drawHud(ctx, state, layout);
   drawBoard(ctx, state, layout);
   drawControls(ctx, state, layout);
   drawSolved(ctx, state, layout);
+  SessionUI.draw(ctx, layout, cloudStatus || {});
 }
 
 function extractTouch(event) {
@@ -249,6 +252,7 @@ function extractTouch(event) {
 }
 
 function saveState(wxApi, state, cloudSync) {
+  if (state && typeof state === "object") state._clientUpdatedAt = Date.now();
   if (wxApi && wxApi.setStorageSync) safe(function () { wxApi.setStorageSync(STORAGE_KEY, state); }, null);
   if (cloudSync && typeof cloudSync.save === "function") cloudSync.save(state);
 }
@@ -286,6 +290,7 @@ function createRuntime(options) {
     wx: wxApi,
     gameId: GAME_ID,
     storageKey: STORAGE_KEY,
+    env: CloudConfig.envId,
     sanitize: Logic.sanitizeState
   });
 
@@ -305,11 +310,14 @@ function createRuntime(options) {
   }
 
   function redraw() {
-    if (runtime.ctx) render(runtime.ctx, runtime.state, runtime.layout);
+    if (runtime.ctx) render(runtime.ctx, runtime.state, runtime.layout, runtime.cloudSync && runtime.cloudSync.getStatus());
   }
 
   function applyRemoteState(remoteState) {
     if (!remoteState) return;
+    var remoteStamp = Number(remoteState._clientUpdatedAt) || 0;
+    var localStamp = Number(runtime.state && runtime.state._clientUpdatedAt) || 0;
+    if (localStamp && remoteStamp && remoteStamp < localStamp) return;
     runtime.state = Logic.sanitizeState(remoteState);
     saveState(wxApi, runtime.state, null);
     redraw();
@@ -328,6 +336,11 @@ function createRuntime(options) {
   }
 
   function tap(point) {
+    if (runtime.cloudSync && SessionUI.hit(runtime.layout, point.x, point.y)) {
+      runtime.cloudSync.requestUserProfile(CloudConfig.profileDesc, redraw);
+      return;
+    }
+
     var button = buttonFromPoint(runtime.layout, point.x, point.y);
     if (button) {
       handleButton(button);

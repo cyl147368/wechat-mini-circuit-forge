@@ -16,8 +16,10 @@ var expectedReleaseFiles = [
   "cloudfunctions/playerState/package.json",
   "game.js",
   "game.json",
+  "js/cloud-config.js",
   "js/cloud-state.js",
   "js/logic.js",
+  "js/session-ui.js",
   "pages/index/index.js",
   "pages/index/index.json",
   "pages/index/index.wxml",
@@ -74,10 +76,14 @@ var cloudSource = fs.readFileSync(path.join(releaseDir, "js", "cloud-state.js"),
 var functionSource = fs.readFileSync(path.join(releaseDir, "cloudfunctions", "playerState", "index.js"), "utf8");
 if (source.indexOf("Circuit Forge") === -1) fail("game identity missing");
 if (source.indexOf("CloudState") === -1) fail("cloud state sync should be wired into game.js");
+if (source.indexOf("SessionUI") === -1) fail("login/offline status UI should be wired into game.js");
 if (logicSource.indexOf("rotateTile") === -1 || logicSource.indexOf("evaluateBoard") === -1) fail("circuit systems missing");
 if (cloudSource.indexOf("wxApi.login") === -1) fail("cloud state should call wx.login");
+if (cloudSource.indexOf("env: envId") === -1) fail("cloud state should initialize the configured env");
+if (cloudSource.indexOf("getUserProfile") === -1) fail("cloud state should request user profile from a tap");
 if (cloudSource.indexOf("callFunction") === -1) fail("cloud state should call a cloud function");
 if (functionSource.indexOf("OPENID") === -1) fail("cloud function should persist state by WeChat OPENID");
+if (functionSource.indexOf("loginCodeDigest") === -1) fail("cloud function should record a login code digest");
 if (source.indexOf("http://") !== -1 || source.indexOf("https://") !== -1) fail("release should not use remote assets");
 
 var logic = require(path.join(releaseDir, "js/logic.js"));

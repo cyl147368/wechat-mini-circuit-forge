@@ -6,6 +6,7 @@ var CloudState = require("../js/cloud-state");
 var calls = [];
 var loginCalled = false;
 var initCalled = false;
+var profileCalled = false;
 var remoteState = {
   levelIndex: 1,
   phase: "playing",
@@ -15,13 +16,19 @@ var remoteState = {
 };
 
 var mockWx = {
+  getStorageSync: function () { return null; },
+  setStorageSync: function () {},
+  getUserProfile: function (options) {
+    profileCalled = true;
+    options.success({ userInfo: { nickName: "Tester", avatarUrl: "https://example.com/avatar.png" } });
+  },
   login: function (options) {
     loginCalled = true;
     options.success({ code: "login-code" });
   },
   cloud: {
     init: function (options) {
-      initCalled = options && options.traceUser === true;
+      initCalled = options && options.traceUser === true && options.env === "test-env";
     },
     callFunction: function (options) {
       calls.push(options);
@@ -39,6 +46,7 @@ var service = CloudState.create({
   wx: mockWx,
   gameId: "wechat-mini-circuit-forge",
   storageKey: "circuit-state",
+  env: "test-env",
   sanitize: function (state) {
     sanitized += 1;
     return state;
@@ -57,10 +65,17 @@ assert.strictEqual(calls[0].name, "playerState");
 assert.strictEqual(calls[0].data.action, "load");
 assert.strictEqual(calls[0].data.gameId, "wechat-mini-circuit-forge");
 assert.strictEqual(calls[0].data.storageKey, "circuit-state");
+assert.strictEqual(calls[0].data.loginCode, "login-code");
 
 assert.strictEqual(service.save(remoteState), true);
 assert.strictEqual(calls[1].data.action, "save");
-assert.deepStrictEqual(calls[1].data.payload.state, remoteState);
+assert.strictEqual(calls[1].data.payload.state.phase, remoteState.phase);
+assert.ok(calls[1].data.payload.state._clientUpdatedAt >= 0);
+
+assert.strictEqual(service.requestUserProfile("用于测试", function () {}), true, "profile request should be available from a tap handler");
+assert.strictEqual(profileCalled, true, "wx.getUserProfile should be called");
+assert.strictEqual(calls[2].data.action, "profile");
+assert.strictEqual(calls[2].data.profile.nickName, "Tester");
 
 var status = service.getStatus();
 assert.strictEqual(status.mode, "cloud");
@@ -73,5 +88,9 @@ assert.ok(sanitized >= 2, "load and save should sanitize state");
 var localOnly = CloudState.create({ wx: {}, gameId: "offline" });
 assert.strictEqual(localOnly.start(function () {}), false);
 assert.strictEqual(localOnly.getStatus().mode, "local");
+
+var noEnv = CloudState.create({ wx: mockWx, gameId: "offline" });
+assert.strictEqual(noEnv.start(function () {}), false, "missing env should keep local mode");
+assert.strictEqual(noEnv.getStatus().envConfigured, false);
 
 console.log("cloud state tests passed");

@@ -19,7 +19,9 @@ var releaseFiles = [
   "pages/index/index.wxml",
   "pages/index/index.wxss",
   "project.config.json",
+  "js/cloud-config.js",
   "js/cloud-state.js",
+  "js/session-ui.js",
   "cloudfunctions/playerState/index.js",
   "cloudfunctions/playerState/package.json",
   "js/logic.js"

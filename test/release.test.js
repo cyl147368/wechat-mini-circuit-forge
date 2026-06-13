@@ -15,8 +15,10 @@ var expectedFiles = [
   "cloudfunctions/playerState/package.json",
   "game.js",
   "game.json",
+  "js/cloud-config.js",
   "js/cloud-state.js",
   "js/logic.js",
+  "js/session-ui.js",
   "pages/index/index.js",
   "pages/index/index.json",
   "pages/index/index.wxml",
@@ -59,10 +61,14 @@ var cloudSource = fs.readFileSync(path.join(releaseDir, "js", "cloud-state.js"),
 var functionSource = fs.readFileSync(path.join(releaseDir, "cloudfunctions", "playerState", "index.js"), "utf8");
 assert.ok(gameSource.indexOf("Circuit Forge") !== -1, "release should contain game identity");
 assert.ok(gameSource.indexOf("CloudState") !== -1, "release should wire cloud state sync");
+assert.ok(gameSource.indexOf("SessionUI") !== -1, "release should expose login/offline status UI");
 assert.ok(logicSource.indexOf("evaluateBoard") !== -1, "release should contain circuit solver");
 assert.ok(cloudSource.indexOf("wxApi.login") !== -1, "cloud state should use WeChat login");
+assert.ok(cloudSource.indexOf("env: envId") !== -1, "cloud state should initialize the configured env");
+assert.ok(cloudSource.indexOf("getUserProfile") !== -1, "cloud state should request user profile from a tap");
 assert.ok(cloudSource.indexOf("callFunction") !== -1, "cloud state should call the cloud function");
 assert.ok(functionSource.indexOf("OPENID") !== -1, "cloud function should use WeChat OPENID");
+assert.ok(functionSource.indexOf("loginCodeDigest") !== -1, "cloud function should record a login code digest");
 assert.strictEqual(gameSource.indexOf("http://"), -1, "release should not use remote assets");
 assert.strictEqual(gameSource.indexOf("https://"), -1, "release should not use remote assets");
 
